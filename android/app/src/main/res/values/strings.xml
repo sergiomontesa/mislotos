@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MisLotos</string>
+    <string name="title_activity_main">MisLotos</string>
+    <string name="package_name">com.mislotos.app</string>
+    <string name="custom_url_scheme">com.mislotos.app</string>
+</resources>
