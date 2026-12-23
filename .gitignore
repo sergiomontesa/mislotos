@@ -23,3 +23,20 @@ dist-ssr
 *.sln
 *.sw?
 .certs/
+
+# Android / Capacitor (ficheros generados y de compilación)
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+android/capacitor.settings.gradle
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+android/**/*.apk
+android/**/*.aab
+android/**/*.ap_
+android/**/*.dex
