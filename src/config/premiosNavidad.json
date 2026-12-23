@@ -1,0 +1,139 @@
+[
+  {
+    "premioSerie": 4000000,
+    "premioDecimo": 400000,
+    "categoria": "El Gordo (1.er premio)",
+    "cantidadPremios": 1,
+    "tipo": "principal"
+  },
+  {
+    "premioSerie": 1250000,
+    "premioDecimo": 125000,
+    "categoria": "2.º premio",
+    "cantidadPremios": 1,
+    "tipo": "principal"
+  },
+  {
+    "premioSerie": 500000,
+    "premioDecimo": 50000,
+    "categoria": "3.er premio",
+    "cantidadPremios": 1,
+    "tipo": "principal"
+  },
+  {
+    "premioSerie": 200000,
+    "premioDecimo": 20000,
+    "categoria": "4.º premio",
+    "cantidadPremios": 2,
+    "tipo": "principal"
+  },
+  {
+    "premioSerie": 60000,
+    "premioDecimo": 6000,
+    "categoria": "5.º premio",
+    "cantidadPremios": 8,
+    "tipo": "principal"
+  },
+  {
+    "premioSerie": 20000,
+    "premioDecimo": 2000,
+    "categoria": "Aproximación al Gordo",
+    "cantidadPremios": 2,
+    "tipo": "aproximacion",
+    "premioReferencia": "1er_premio"
+  },
+  {
+    "premioSerie": 12500,
+    "premioDecimo": 1250,
+    "categoria": "Aproximación al 2.º premio",
+    "cantidadPremios": 2,
+    "tipo": "aproximacion",
+    "premioReferencia": "2do_premio"
+  },
+  {
+    "premioSerie": 9600,
+    "premioDecimo": 960,
+    "categoria": "Aproximación al 3.er premio",
+    "cantidadPremios": 2,
+    "tipo": "aproximacion",
+    "premioReferencia": "3er_premio"
+  },
+  {
+    "premioSerie": 1000,
+    "premioDecimo": 100,
+    "categoria": "Terminación del Gordo (2 cifras)",
+    "cantidadPremios": 999,
+    "tipo": "terminacion",
+    "premioReferencia": "1er_premio"
+  },
+  {
+    "premioSerie": 1000,
+    "premioDecimo": 100,
+    "categoria": "Terminación del 2.º premio (2 cifras)",
+    "cantidadPremios": 999,
+    "tipo": "terminacion",
+    "premioReferencia": "2do_premio"
+  },
+  {
+    "premioSerie": 1000,
+    "premioDecimo": 100,
+    "categoria": "Terminación del 3.er premio (2 cifras)",
+    "cantidadPremios": 999,
+    "tipo": "terminacion",
+    "premioReferencia": "3er_premio"
+  },
+  {
+    "premioSerie": 1000,
+    "premioDecimo": 100,
+    "categoria": "Centena del Gordo",
+    "cantidadPremios": 99,
+    "tipo": "centena",
+    "premioReferencia": "1er_premio"
+  },
+  {
+    "premioSerie": 1000,
+    "premioDecimo": 100,
+    "categoria": "Centena del 2.º premio",
+    "cantidadPremios": 99,
+    "tipo": "centena",
+    "premioReferencia": "2do_premio"
+  },
+  {
+    "premioSerie": 1000,
+    "premioDecimo": 100,
+    "categoria": "Centena del 3.er premio",
+    "cantidadPremios": 99,
+    "tipo": "centena",
+    "premioReferencia": "3er_premio"
+  },
+  {
+    "premioSerie": 1000,
+    "premioDecimo": 100,
+    "categoria": "Centena del 4.º premio (1)",
+    "cantidadPremios": 99,
+    "tipo": "centena",
+    "premioReferencia": "4to_premio_1"
+  },
+  {
+    "premioSerie": 1000,
+    "premioDecimo": 100,
+    "categoria": "Centena del 4.º premio (2)",
+    "cantidadPremios": 99,
+    "tipo": "centena",
+    "premioReferencia": "4to_premio_2"
+  },
+  {
+    "premioSerie": 1000,
+    "premioDecimo": 100,
+    "categoria": "Pedrea",
+    "cantidadPremios": 1794,
+    "tipo": "pedrea"
+  },
+  {
+    "premioSerie": 200,
+    "premioDecimo": 20,
+    "categoria": "Reintegro (última cifra Gordo)",
+    "cantidadPremios": 9999,
+    "tipo": "reintegro"
+  }
+]

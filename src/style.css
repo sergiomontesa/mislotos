@@ -1,0 +1,231 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Variables de tema para MisLotos (estética Lotería de Navidad) */
+:root {
+  color-scheme: light;
+  --bg-app: #faf6ee;
+  --bg-surface: #ffffff;
+  --bg-muted: #f3ece0;
+  --text-main: #1c1917;
+  --text-muted: #78716c;
+  --border-soft: #e7dfd1;
+  --accent-red: #b91c1c;
+  --accent-gold: #b45309;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-app: #14100e;
+  --bg-surface: #1f1916;
+  --bg-muted: #2a221d;
+  --text-main: #f5efe6;
+  --text-muted: #a89f96;
+  --border-soft: #362c26;
+  --accent-red: #ef4444;
+  --accent-gold: #f59e0b;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    width: 100%;
+    min-height: 100dvh;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family:
+      "Plus Jakarta Sans",
+      system-ui,
+      -apple-system,
+      "Segoe UI",
+      Roboto,
+      sans-serif;
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    -webkit-font-smoothing: antialiased;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+}
+
+/* Estilo de número de décimo con dígitos tabulares */
+.numero-decimo {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+
+/* Diálogos modales modernos en Top Layer con @starting-style */
+dialog.app-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.app-dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.25s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.app-dialog {
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+dialog.app-dialog[open] {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+}
+
+dialog.app-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(0 0 0 / 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.25s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.app-dialog[open]::backdrop {
+  background-color: rgb(15 10 8 / 0.55);
+  backdrop-filter: blur(3px);
+
+  @starting-style {
+    background-color: rgb(0 0 0 / 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.app-dialog,
+  dialog.app-dialog::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Contenedor de toasts en Top Layer sin anular utilidades de posicionamiento */
+.toast-layer[popover] {
+  inset: calc(3.75rem + env(safe-area-inset-top, 0px)) 0 auto 0;
+  margin-inline: auto;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+/* Desplegables modernos con appearance: base-select y degradado elegante */
+@supports (appearance: base-select) {
+  .app-select,
+  .app-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .app-select {
+    display: inline-flex;
+    align-items: center;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .app-select::picker-icon {
+    display: none;
+  }
+
+  .app-select:open + .select-chevron {
+    rotate: 180deg;
+  }
+
+  .app-select::picker(select) {
+    background-color: var(--bg-surface);
+    color: var(--text-main);
+    border: 1px solid var(--border-soft);
+    border-radius: 0.75rem;
+    padding: 0.375rem;
+    margin-block: 0.25rem;
+    min-width: anchor-size(width);
+    box-shadow: 0 12px 30px -6px rgb(0 0 0 / 0.18);
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+    transition:
+      display 0.18s ease-out,
+      overlay 0.18s ease-out,
+      opacity 0.18s ease-out,
+      transform 0.18s ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  .dark .app-select::picker(select) {
+    box-shadow: 0 16px 36px -6px rgb(0 0 0 / 0.55);
+  }
+
+  .app-select:open::picker(select) {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+
+  .app-select option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-main);
+    cursor: pointer;
+    transition:
+      background-color 0.12s ease,
+      color 0.12s ease;
+  }
+
+  .app-select option:hover,
+  .app-select option:focus-visible {
+    background-color: var(--bg-muted);
+  }
+
+  .app-select option:checked {
+    font-weight: 700;
+    background-color: color-mix(in srgb, var(--accent-gold) 16%, transparent);
+    color: var(--accent-gold);
+  }
+
+  .app-select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--accent-gold);
+    font-weight: 700;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-select::picker(select),
+    .app-select:open + .select-chevron {
+      transition: none;
+    }
+  }
+}
