@@ -275,37 +275,62 @@ export const useLoteriaService = () => {
       const [cantidadStr] = premioInfo.includes("|") ? premioInfo.split("|") : [premioInfo, ""];
       importe = Math.round(parseFloat(cantidadStr.replace(/[^\d.,]/g, "").replace(",", ".")) || 0);
 
-      // Mapear importe por serie a tipo de premio y referencia
-      const configPremio = premiosNavidadConfig.find((p) => p.premioSerie === importe);
-      if (configPremio) {
-        tipoPremio = configPremio.tipo as TipoPremio;
-        premioReferencia = configPremio.premioReferencia as PremioReferencia | null;
-        // Detectar si es terminación del Gordo para sumar reintegro
-        if (configPremio.tipo === "terminacion" && configPremio.premioReferencia === "1er_premio") {
-          esTerminacionGordo = true;
+      // 1000 € es compartido por terminaciones, centenas y pedrea; resolverlo según los premios principales
+      if (importe === 1000) {
+        const terminacion = numeroLimpio.slice(-2);
+        const centena = numeroLimpio.slice(0, 3);
+        let clasificado = false;
+
+        for (const [numPrincipal, cat] of numerosPrincipales.entries()) {
+          if ((cat.includes("1.er") || cat.includes("Gordo") || cat.includes("2.º") || cat.includes("3.er")) && numPrincipal.slice(-2) === terminacion) {
+            tipoPremio = "terminacion";
+            premioReferencia = determinarReferencia(numPrincipal, "t");
+            if (cat.includes("1.er") || cat.includes("Gordo")) {
+              esTerminacionGordo = true;
+            }
+            clasificado = true;
+            break;
+          }
         }
-      } else if (importe === 20000) {
-        tipoPremio = "aproximacion";
-        premioReferencia = "1er_premio";
-      } else if (importe === 12500) {
-        tipoPremio = "aproximacion";
-        premioReferencia = "2do_premio";
-      } else if (importe === 9600) {
-        tipoPremio = "aproximacion";
-        premioReferencia = "3er_premio";
-      } else if (importe === 1000) {
-        // Podría ser terminación, centena o pedrea
-        // Verificar si es terminación del Gordo comparando con gordoTerminacion2
-        if (gordoTerminacion2 && numeroLimpio.slice(-2) === gordoTerminacion2) {
-          tipoPremio = "terminacion";
+
+        if (!clasificado) {
+          for (const [numPrincipal, cat] of numerosPrincipales.entries()) {
+            if (
+              (cat.includes("1.er") || cat.includes("Gordo") || cat.includes("2.º") || cat.includes("3.er") || cat.includes("4.º")) &&
+              numPrincipal.slice(0, 3) === centena &&
+              numPrincipal !== numeroLimpio
+            ) {
+              tipoPremio = "centena";
+              premioReferencia = determinarReferencia(numPrincipal, "c");
+              clasificado = true;
+              break;
+            }
+          }
+        }
+
+        if (!clasificado) {
+          tipoPremio = "pedrea";
+          premioReferencia = null;
+        }
+      } else {
+        // Mapear importe único por serie a tipo de premio y referencia
+        const configPremio = premiosNavidadConfig.find((p) => p.premioSerie === importe);
+        if (configPremio) {
+          tipoPremio = configPremio.tipo as TipoPremio;
+          premioReferencia = configPremio.premioReferencia as PremioReferencia | null;
+        } else if (importe === 20000) {
+          tipoPremio = "aproximacion";
           premioReferencia = "1er_premio";
-          esTerminacionGordo = true;
-        } else {
-          tipoPremio = "principal"; // Se determinará después si es terminación/centena/pedrea
+        } else if (importe === 12500) {
+          tipoPremio = "aproximacion";
+          premioReferencia = "2do_premio";
+        } else if (importe === 9600) {
+          tipoPremio = "aproximacion";
+          premioReferencia = "3er_premio";
+        } else if (importe === 200) {
+          tipoPremio = "reintegro";
+          premioReferencia = "1er_premio";
         }
-      } else if (importe === 200) {
-        tipoPremio = "reintegro";
-        premioReferencia = "1er_premio";
       }
     }
 
@@ -444,7 +469,18 @@ export const useLoteriaService = () => {
     }
 
     // Determinar categoría si no está explícita
-    const categoriaDefinida = categoria ? categoria.trim() : obtenerCategoriaPorPremio(String(importeNumerico), numeroLimpio);
+    let categoriaDefinida = categoria ? categoria.trim() : null;
+    if (!categoriaDefinida) {
+      if (tipoPremio === "pedrea") {
+        categoriaDefinida = "Pedrea";
+      } else if (tipoPremio === "terminacion") {
+        categoriaDefinida = esTerminacionGordo ? "Terminación del Gordo + Reintegro" : "Terminación";
+      } else if (tipoPremio === "centena") {
+        categoriaDefinida = "Centena";
+      } else {
+        categoriaDefinida = obtenerCategoriaPorPremio(String(importeNumerico), numeroLimpio);
+      }
+    }
 
     return {
       esPremiado: true,
@@ -506,6 +542,9 @@ export const useLoteriaService = () => {
     const numCant = Math.round(parseFloat(cantidad.replace(/[^\d.,]/g, "").replace(",", ".")) || 0);
     if (numCant <= 0) return null;
 
+    // Para 1000 € sin clasificación previa, devolver Pedrea en lugar de coincidir con la primera terminación
+    if (numCant === 1000) return "Pedrea";
+
     // Buscar coincidencia exacta en config
     const coincidenciaExacta = premiosNavidadConfig.find((p) => p.premioSerie === numCant);
     if (coincidenciaExacta) {
@@ -516,7 +555,6 @@ export const useLoteriaService = () => {
     if (numCant === 20000) return "Aproximación al Gordo";
     if (numCant === 12500) return "Aproximación al 2.º premio";
     if (numCant === 9600) return "Aproximación al 3.er premio";
-    if (numCant === 1000) return "Terminación / Centena";
     if (numCant === 200) return "Reintegro";
     if (numCant > 1000 && numCant < 60000) return "Premio acumulado / Aproximación";
 

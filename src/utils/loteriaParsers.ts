@@ -37,6 +37,8 @@ export type LoteriaJson = {
 function limpiarTextoCelda(html: string): string {
   return html
     .replace(/<[^>]+>/g, " ")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_m, dec: string) => String.fromCharCode(Number.parseInt(dec, 10)))
     .replace(/&euro;/gi, "€")
     .replace(/&nbsp;/gi, " ")
     .replace(/&ordm;/gi, "º")
@@ -46,22 +48,53 @@ function limpiarTextoCelda(html: string): string {
 }
 
 /**
+ * Extrae el contenido completo de `<table id="millares">` respetando tablas anidadas
+ * (las columnas de RTVE contienen sub-tablas `<table>...</table>` por cada millar).
+ */
+function extraerContenidoTablaMillares(html: string): string | null {
+  const matchInicio = html.match(/<table[^>]*\bid=["']?millares["']?[^>]*>/i);
+  if (!matchInicio || matchInicio.index === undefined) {
+    return null;
+  }
+
+  const inicioContenido = matchInicio.index + matchInicio[0].length;
+  const regexTagTabla = /<\/?table\b[^>]*>/gi;
+  regexTagTabla.lastIndex = inicioContenido;
+
+  let profundidad = 1;
+  let match: RegExpExecArray | null;
+  while ((match = regexTagTabla.exec(html)) !== null) {
+    if (match[0].startsWith("</")) {
+      profundidad -= 1;
+      if (profundidad === 0) {
+        return html.slice(inicioContenido, match.index);
+      }
+    } else {
+      profundidad += 1;
+    }
+  }
+
+  return html.slice(inicioContenido);
+}
+
+/**
  * Parsea el HTML de una página de RTVE siguiendo la lógica del script Python
  * documentado en OBTEN_DATOS_LOTERIA.md.
- * Nota: RTVE solo publica la tabla principal (premios directos), no aproximaciones/terminaciones/centenas.
+ * Nota: RTVE incluye filas de tipo "P" (premio directo), "T" (terminación/reintegro) y "PT".
+ * Solo se cargan los "P" porque la aplicación ya calcula aproximaciones, terminaciones, centenas y reintegros.
  */
 export function parsearHtmlRtve(html: string, diccionario: LoteriaJson): void {
-  const matchTabla = html.match(/<table[^>]*\bid=["']?millares["']?[^>]*>([\s\S]*?)<\/table>/i);
-  if (!matchTabla?.[1]) {
+  const contenidoTabla = extraerContenidoTablaMillares(html);
+  if (!contenidoTabla) {
     return;
   }
 
-  const filas = [...matchTabla[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
-  if (filas.length <= 1) {
+  const filas = [...contenidoTabla.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  if (filas.length === 0) {
     return;
   }
 
-  for (const fila of filas.slice(1)) {
+  for (const fila of filas) {
     const celdas = [...fila[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => limpiarTextoCelda(m[1]));
 
     if (celdas.length > 1) {
@@ -73,6 +106,12 @@ export function parsearHtmlRtve(html: string, diccionario: LoteriaJson): void {
         .slice(0, 5);
 
       if (celdas.length > 2) {
+        const tipoPremioRtve = celdas[1].trim().toUpperCase();
+        // Cargar premios directos ("P") y acumulados ("PT": pedrea + terminación/reintegro); omitir solo "T"
+        if (tipoPremioRtve !== "P" && tipoPremioRtve !== "PT") {
+          continue;
+        }
+
         const premioRaw = celdas[2].trim();
         const sanitised2 = premioRaw
           .replace(/\.|€|\u20ac|Premio/g, "")
@@ -80,17 +119,50 @@ export function parsearHtmlRtve(html: string, diccionario: LoteriaJson): void {
           .replace(/\D/g, "");
 
         if (sanitised1 && sanitised2) {
-          diccionario[sanitised1] = sanitised2;
+          diccionario[sanitised1] = tipoPremioRtve === "PT" ? `${sanitised2}|Pedrea + Terminación` : sanitised2;
         }
       }
     } else if (celdas.length === 1 && celdas[0]) {
+      const matchNumBold = fila[1].match(/<b[^>]*class=["'][^"']*\bn\b[^"']*["'][^>]*>([\s\S]*?)<\/b>/i);
+      const matchPremioBold = fila[1].match(/<b[^>]*class=["'][^"']*\bp\b[^"']*["'][^>]*>([\s\S]*?)<\/b>/i);
+
+      if (matchNumBold && matchPremioBold) {
+        const sanitised1 = limpiarTextoCelda(matchNumBold[1])
+          .replace(/\.|º|€|\u20ac/g, "")
+          .replace(/\D/g, "")
+          .padStart(5, "0")
+          .slice(0, 5);
+        const sanitised2 = limpiarTextoCelda(matchPremioBold[1]).replace(/\.|€|\u20ac/g, "").replace(/\D/g, "");
+
+        if (sanitised1 && sanitised2) {
+          diccionario[sanitised1] = sanitised2;
+        }
+        continue;
+      }
+
       const partes = celdas[0].split(/\s+/);
-      if (partes.length >= 2) {
+      if (partes.length >= 3 && /^(?:p|pt|t)$/i.test(partes[1])) {
+        const tipoTexto = partes[1].toUpperCase();
+        if (tipoTexto !== "P" && tipoTexto !== "PT") {
+          continue;
+        }
         const sanitised1 = partes[0]
           .replace(/\.|º|€|\u20ac/g, "")
           .replace(/\D/g, "")
+          .padStart(5, "0")
           .slice(0, 5);
-        const sanitised2 = partes[1].replace(/\.|€|\u20ac/g, "").replace(/\D/g, "");
+        const sanitised2 = partes[2].replace(/\.|€|\u20ac/g, "").replace(/\D/g, "");
+
+        if (sanitised1 && sanitised2) {
+          diccionario[sanitised1] = tipoTexto === "PT" ? `${sanitised2}|Pedrea + Terminación` : sanitised2;
+        }
+      } else if (partes.length >= 2) {
+        const sanitised1 = partes[0]
+          .replace(/\.|º|€|\u20ac/g, "")
+          .replace(/\D/g, "")
+          .padStart(5, "0")
+          .slice(0, 5);
+        const sanitised2 = partes[partes.length - 1].replace(/\.|€|\u20ac/g, "").replace(/\D/g, "");
 
         if (sanitised1 && sanitised2) {
           diccionario[sanitised1] = sanitised2;
