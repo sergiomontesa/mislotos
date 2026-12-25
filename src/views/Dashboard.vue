@@ -95,7 +95,7 @@ const router = useRouter();
 const decimoStore = useDecimoStore();
 const { estado: estadoScanner, iniciarScanner, procesarResultado } = useScanner();
 const toast = useToast();
-const { comprobando, ultimaComprobacion, ultimoError, comprobarAhora, configurarAutoComprobacion } = useComprobadorPremios();
+const { comprobando, ultimaComprobacion, ultimoError, sorteoFinalizado, comprobarAhora, configurarAutoComprobacion } = useComprobadorPremios();
 
 const intervalosComprobacion = [
   { label: "Manual", valor: 0 },
@@ -292,11 +292,12 @@ const formatearFecha = (fecha: Date | string) => {
         <button
           type="button"
           @click="comprobarAhora(true)"
-          :disabled="comprobando"
-          class="flex-1 min-w-40 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+          :disabled="comprobando || sorteoFinalizado"
+          :title="sorteoFinalizado ? 'El sorteo ya ha finalizado' : 'Comprobar premios ahora'"
+          class="flex-1 min-w-40 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': comprobando }" />
-          <span>{{ comprobando ? "Comprobando..." : "Comprobar premios" }}</span>
+          <span>{{ comprobando ? "Comprobando..." : sorteoFinalizado ? "Sorteo finalizado" : "Comprobar premios" }}</span>
         </button>
 
         <div class="flex items-center gap-1.5 flex-wrap">
@@ -305,7 +306,8 @@ const formatearFecha = (fecha: Date | string) => {
             <select
               id="intervalo-premios"
               v-model.number="intervaloSeleccionado"
-              class="app-select appearance-none rounded-xl border border-(--border-soft) bg-(--bg-app) pl-3 pr-8 py-2 text-xs font-medium text-(--text-main) focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer"
+              :disabled="sorteoFinalizado"
+              class="app-select appearance-none rounded-xl border border-(--border-soft) bg-(--bg-app) pl-3 pr-8 py-2 text-xs font-medium text-(--text-main) focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <option v-for="op in intervalosComprobacion" :key="op.valor" :value="op.valor">
                 {{ op.label }}
@@ -315,6 +317,10 @@ const formatearFecha = (fecha: Date | string) => {
           </div>
         </div>
       </div>
+
+      <p v-if="sorteoFinalizado" class="text-[11px] text-(--text-muted) px-0.5">
+        Refresco deshabilitado porque el sorteo ya ha finalizado.
+      </p>
 
       <div v-if="ultimaComprobacion || ultimoError" class="flex items-center justify-between gap-2 text-[11px] px-0.5">
         <span v-if="ultimaComprobacion" class="text-(--text-muted)">

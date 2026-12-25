@@ -7,7 +7,7 @@ import BottomNav from "@/components/BottomNav.vue";
 import ToastContainer from "@/components/ToastContainer.vue";
 
 const decimoStore = useDecimoStore();
-const { configurarAutoComprobacion, detenerAutoComprobacion } = useComprobadorPremios();
+const { sorteoFinalizado, cargarPremiosDesdeConfigJson, configurarAutoComprobacion, detenerAutoComprobacion } = useComprobadorPremios();
 
 const isDark = computed(() => decimoStore.configuracion.temaOscuro);
 
@@ -21,6 +21,9 @@ watch(isDark, (oscuro) => {
 
 onMounted(() => {
   aplicarTema(isDark.value);
+  if (sorteoFinalizado.value) {
+    cargarPremiosDesdeConfigJson();
+  }
   configurarAutoComprobacion(decimoStore.configuracion.intervaloComprobacionMinutos);
 });
 

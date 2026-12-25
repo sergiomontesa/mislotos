@@ -8,7 +8,7 @@ import AppDialog from "@/components/AppDialog.vue";
 import { calcularPremioTrasImpuestos, formatearImporte, MINIMO_EXENTO_IMPUESTOS } from "@/utils/moneda";
 
 const decimoStore = useDecimoStore();
-const { comprobando, yaInicializado, premiosLista, comprobarAhora } = useComprobadorPremios();
+const { comprobando, yaInicializado, sorteoFinalizado, premiosLista, comprobarAhora } = useComprobadorPremios();
 const toast = useToast();
 const dialogLimpiarAbierto = ref(false);
 
@@ -29,7 +29,8 @@ const premiosPrincipales = computed(() =>
 );
 
 onMounted(() => {
-  if (!yaInicializado.value && premiosLista.value.length === 0 && !comprobando.value) {
+  const esAutomatico = (decimoStore.configuracion.intervaloComprobacionMinutos ?? 0) > 0;
+  if (esAutomatico && !yaInicializado.value && premiosLista.value.length === 0 && !comprobando.value) {
     void comprobarAhora(false);
   }
 });
@@ -140,13 +141,13 @@ const limpiarTodo = () => {
         <button
           type="button"
           @click="comprobarAhora(true)"
-          :disabled="comprobando"
-          title="Actualizar premios principales"
+          :disabled="comprobando || sorteoFinalizado"
+          :title="sorteoFinalizado ? 'El sorteo ya ha finalizado' : 'Actualizar premios principales'"
           aria-label="Actualizar premios principales"
-          class="inline-flex items-center gap-1 rounded-lg border border-(--border-soft) bg-(--bg-app) px-2.5 py-1 text-[11px] font-semibold text-(--text-main) hover:bg-(--bg-muted) transition-colors cursor-pointer disabled:opacity-50"
+          class="inline-flex items-center gap-1 rounded-lg border border-(--border-soft) bg-(--bg-app) px-2.5 py-1 text-[11px] font-semibold text-(--text-main) hover:bg-(--bg-muted) transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <RefreshCw class="w-3 h-3" :class="{ 'animate-spin': comprobando }" />
-          <span>{{ comprobando ? "Actualizando..." : "Actualizar" }}</span>
+          <span>{{ comprobando ? "Actualizando..." : sorteoFinalizado ? "Finalizado" : "Actualizar" }}</span>
         </button>
       </div>
 
