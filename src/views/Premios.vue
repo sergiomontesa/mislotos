@@ -26,13 +26,24 @@ import {
   parsearImporte,
   sanitizarEntradaImporte,
 } from "@/utils/moneda";
-import type { CriterioOrdenPremios, TipoPremio, PremioReferencia } from "@/types/decimo";
+import type { CriterioOrdenPremios, FiltroPremios, TipoPremio, PremioReferencia } from "@/types/decimo";
 
 const tamanyosPagina = [25, 50, 100, 200];
+const opcionesFiltroPremios: Array<{ valor: FiltroPremios; label: string }> = [
+  { valor: "todos", label: "Todos los premios" },
+  { valor: "sin_pedrea", label: "Ocultar pedrea" },
+  { valor: "propios", label: "Mis décimos premiados" },
+  { valor: "principal", label: "Premios principales" },
+  { valor: "aproximacion", label: "Aproximaciones" },
+  { valor: "terminacion", label: "Terminaciones" },
+  { valor: "centena", label: "Centenas" },
+  { valor: "pedrea", label: "Solo pedrea" },
+  { valor: "reintegro", label: "Reintegro" },
+];
 
 const decimoStore = useDecimoStore();
 const toast = useToast();
-const { comprobando, ultimaComprobacion, ultimoError, yaInicializado, premiosLista, comprobarAhora, limpiarListaPremios, verificarNumero } =
+const { comprobando, ultimaComprobacion, ultimoError, yaInicializado, sorteoFinalizado, premiosLista, comprobarAhora, limpiarListaPremios, verificarNumero } =
   useComprobadorPremios();
 
 /**
@@ -110,10 +121,13 @@ const tamanyoPagina = computed<number>({
   },
 });
 
-const ocultarPedrea = computed<boolean>({
-  get: () => decimoStore.configuracion.premiosOcultarPedrea ?? false,
-  set: (valor: boolean) => {
-    decimoStore.actualizarConfiguracion({ premiosOcultarPedrea: valor });
+const filtroPremios = computed<FiltroPremios>({
+  get: () => decimoStore.configuracion.premiosFiltro ?? (decimoStore.configuracion.premiosOcultarPedrea ? "sin_pedrea" : "todos"),
+  set: (valor: FiltroPremios) => {
+    decimoStore.actualizarConfiguracion({
+      premiosFiltro: valor,
+      premiosOcultarPedrea: valor === "sin_pedrea",
+    });
     paginaActual.value = 1;
   },
 });
@@ -166,12 +180,42 @@ const alCambiarCriterio = () => {
   paginaActual.value = 1;
 };
 
+const esPremioPedrea = (importeBillete: number, categoria: string, tipoPremio: TipoPremio | null): boolean => {
+  if (tipoPremio === "pedrea") return true;
+  if (tipoPremio !== null) return false;
+  return importeBillete === 1000 || categoria.toLowerCase().includes("pedrea");
+};
+
 const premiosFiltradosYOrdenados = computed(() => {
   const q = busqueda.value.trim().toLowerCase();
+  const filtroActual = filtroPremios.value;
+
   const filtrados = premiosLista.value.filter((p) => {
-    if (ocultarPedrea.value && (p.importeBillete === 1000 || p.categoria.toLowerCase().includes("pedrea"))) {
-      return false;
+    const esPedrea = esPremioPedrea(p.importeBillete, p.categoria, p.tipoPremio);
+    switch (filtroActual) {
+      case "sin_pedrea":
+        if (esPedrea) return false;
+        break;
+      case "propios":
+        if (!numerosPropios.value.has(p.numero)) return false;
+        break;
+      case "principal":
+        if (p.tipoPremio !== "principal" && !(p.tipoPremio === null && p.importeBillete >= 60000)) return false;
+        break;
+      case "pedrea":
+        if (!esPedrea) return false;
+        break;
+      case "aproximacion":
+      case "terminacion":
+      case "centena":
+      case "reintegro":
+        if (p.tipoPremio !== filtroActual) return false;
+        break;
+      case "todos":
+      default:
+        break;
     }
+
     if (!q) return true;
     return p.numero.includes(q) || p.categoria.toLowerCase().includes(q);
   });
@@ -236,7 +280,8 @@ const limpiarPremios = () => {
 };
 
 onMounted(() => {
-  if (!yaInicializado.value && premiosLista.value.length === 0 && !comprobando.value) {
+  const esAutomatico = (decimoStore.configuracion.intervaloComprobacionMinutos ?? 0) > 0;
+  if (esAutomatico && !yaInicializado.value && premiosLista.value.length === 0 && !comprobando.value) {
     void comprobarAhora(false);
   }
 });
@@ -260,11 +305,12 @@ onMounted(() => {
         <button
           type="button"
           @click="comprobarAhora(true)"
-          :disabled="comprobando"
-          class="flex-1 min-w-36 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+          :disabled="comprobando || sorteoFinalizado"
+          :title="sorteoFinalizado ? 'El sorteo ya ha finalizado' : 'Actualizar lista de premios'"
+          class="flex-1 min-w-36 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': comprobando }" />
-          <span>{{ comprobando ? "Actualizando..." : "Actualizar premios" }}</span>
+          <span>{{ comprobando ? "Actualizando..." : sorteoFinalizado ? "Sorteo finalizado" : "Actualizar premios" }}</span>
         </button>
 
         <button
@@ -279,6 +325,10 @@ onMounted(() => {
           <Trash2 class="w-4 h-4" />
         </button>
       </div>
+
+      <p v-if="sorteoFinalizado" class="text-[11px] text-(--text-muted) px-0.5">
+        Refresco deshabilitado porque el sorteo ya ha finalizado. Puedes importar premios desde Ajustes.
+      </p>
 
       <div v-if="ultimaComprobacion || ultimoError" class="flex items-center justify-between gap-2 text-[11px] px-0.5">
         <span v-if="ultimaComprobacion" class="text-(--text-muted)">
@@ -372,8 +422,8 @@ onMounted(() => {
       </div>
     </section>
 
-    <!-- Búsqueda y filtro de pedrea -->
-    <section class="space-y-2">
+    <!-- Búsqueda -->
+    <section>
       <div class="relative">
         <Search class="w-4 h-4 text-(--text-muted) absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
@@ -394,66 +444,75 @@ onMounted(() => {
           <X class="w-4 h-4" />
         </button>
       </div>
-
-      <label
-        for="ocultar-pedrea"
-        class="inline-flex items-center gap-2 rounded-xl border border-(--border-soft) bg-(--bg-surface) px-3 py-2 text-xs font-medium text-(--text-main) cursor-pointer select-none"
-      >
-        <input
-          id="ocultar-pedrea"
-          v-model="ocultarPedrea"
-          type="checkbox"
-          class="h-4 w-4 rounded border-(--border-soft) accent-red-700 cursor-pointer"
-        />
-        <span>Ocultar premios de tipo pedrea</span>
-      </label>
     </section>
 
-    <!-- Listado de premios con ordenación -->
+    <!-- Listado de premios con filtros y ordenación -->
     <section class="space-y-2.5">
-      <div class="flex items-center justify-between gap-2 px-0.5">
+      <div class="space-y-2 px-0.5">
         <h2 class="text-sm font-semibold text-(--text-muted) uppercase tracking-wider">
           Resultados ({{ premiosFiltradosYOrdenados.length }})
         </h2>
 
-        <div class="flex items-center gap-1.5 flex-wrap justify-end">
-          <label for="tamanyo-pagina-premios" class="sr-only">Resultados por página</label>
-          <div class="relative">
-            <select
-              id="tamanyo-pagina-premios"
-              v-model.number="tamanyoPagina"
-              class="app-select appearance-none rounded-lg border border-(--border-soft) bg-(--bg-surface) pl-2.5 pr-7 py-1.5 text-xs font-medium text-(--text-main) focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer"
-            >
-              <option v-for="n in tamanyosPagina" :key="n" :value="n">{{ n }} / pág</option>
-            </select>
-            <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+        <div class="grid grid-cols-2 sm:grid-cols-12 gap-2">
+          <div class="col-span-2 sm:col-span-4">
+            <label for="filtro-premios" class="block text-[11px] font-medium text-(--text-muted) mb-1">Filtro</label>
+            <div class="relative">
+              <select
+                id="filtro-premios"
+                v-model="filtroPremios"
+                class="app-select w-full appearance-none rounded-lg border border-(--border-soft) bg-(--bg-surface) pl-2.5 pr-7 py-1.5 text-xs font-medium text-(--text-main) focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer"
+              >
+                <option v-for="opcion in opcionesFiltroPremios" :key="opcion.valor" :value="opcion.valor">
+                  {{ opcion.label }}
+                </option>
+              </select>
+              <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+            </div>
           </div>
 
-          <label for="orden-premios" class="sr-only">Ordenar premios por</label>
-          <div class="relative">
-            <select
-              id="orden-premios"
-              v-model="criterioOrden"
-              @change="alCambiarCriterio"
-              class="app-select appearance-none rounded-lg border border-(--border-soft) bg-(--bg-surface) pl-3 pr-8 py-1.5 text-xs font-medium text-(--text-main) focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer"
-            >
-              <option value="importe">Importe del premio</option>
-              <option value="numero">Número</option>
-              <option value="terminacion">Terminación</option>
-            </select>
-            <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+          <div class="col-span-1 sm:col-span-3">
+            <label for="tamanyo-pagina-premios" class="block text-[11px] font-medium text-(--text-muted) mb-1">Paginar</label>
+            <div class="relative">
+              <select
+                id="tamanyo-pagina-premios"
+                v-model.number="tamanyoPagina"
+                class="app-select w-full appearance-none rounded-lg border border-(--border-soft) bg-(--bg-surface) pl-2.5 pr-7 py-1.5 text-xs font-medium text-(--text-main) focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer"
+              >
+                <option v-for="n in tamanyosPagina" :key="n" :value="n">{{ n }} / pág</option>
+              </select>
+              <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+            </div>
           </div>
 
-          <button
-            type="button"
-            @click="ordenAscendente = !ordenAscendente"
-            :title="ordenAscendente ? 'Orden ascendente' : 'Orden descendente'"
-            :aria-label="ordenAscendente ? 'Cambiar a orden descendente' : 'Cambiar a orden ascendente'"
-            class="p-1.5 rounded-lg border border-(--border-soft) bg-(--bg-surface) text-(--text-main) hover:bg-(--bg-muted) transition-colors cursor-pointer"
-          >
-            <ArrowUpAZ v-if="ordenAscendente" class="w-4 h-4" />
-            <ArrowDownAZ v-else class="w-4 h-4" />
-          </button>
+          <div class="col-span-1 sm:col-span-5">
+            <label for="orden-premios" class="block text-[11px] font-medium text-(--text-muted) mb-1">Ordenar</label>
+            <div class="flex items-center gap-1.5">
+              <div class="relative flex-1 min-w-0">
+                <select
+                  id="orden-premios"
+                  v-model="criterioOrden"
+                  @change="alCambiarCriterio"
+                  class="app-select w-full appearance-none rounded-lg border border-(--border-soft) bg-(--bg-surface) pl-2.5 pr-7 py-1.5 text-xs font-medium text-(--text-main) focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer"
+                >
+                  <option value="importe">Importe del premio</option>
+                  <option value="numero">Número</option>
+                  <option value="terminacion">Terminación</option>
+                </select>
+                <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+              </div>
+
+              <button
+                type="button"
+                @click="ordenAscendente = !ordenAscendente"
+                :title="ordenAscendente ? 'Orden ascendente' : 'Orden descendente'"
+                :aria-label="ordenAscendente ? 'Cambiar a orden descendente' : 'Cambiar a orden ascendente'"
+                class="shrink-0 p-1.5 rounded-lg border border-(--border-soft) bg-(--bg-surface) text-(--text-main) hover:bg-(--bg-muted) transition-colors cursor-pointer"
+              >
+                <ArrowUpAZ v-if="ordenAscendente" class="w-4 h-4" />
+                <ArrowDownAZ v-else class="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 

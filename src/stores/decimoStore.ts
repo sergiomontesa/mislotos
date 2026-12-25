@@ -43,7 +43,7 @@ function setStored<T>(key: string, valor: T): void {
   }
 }
 
-const FUENTES_PREMIOS_VALIDAS: ReadonlySet<FuentePremios> = new Set(["pablo", "rtve", "selae", "fake"]);
+const FUENTES_PREMIOS_VALIDAS: ReadonlySet<FuentePremios> = new Set(["pablo", "rtve", "selae", "fake", "json"]);
 
 /**
  * Obtiene la fuente de premios configurada en la variable de entorno.
@@ -79,6 +79,7 @@ export const useDecimoStore = defineStore("decimos", () => {
     premiosOrdenAscendente: false,
     premiosTamanyoPagina: 50,
     premiosOcultarPedrea: false,
+    premiosFiltro: "todos",
   });
   const estadisticas = ref<EstadisticasApp>({
     totalDecimosLeidos: 0,
@@ -364,6 +365,7 @@ export const useDecimoStore = defineStore("decimos", () => {
       configuracion.value = {
         ...configuracion.value,
         ...configGuardada,
+        premiosFiltro: configGuardada.premiosFiltro ?? (configGuardada.premiosOcultarPedrea ? "sin_pedrea" : "todos"),
         fuentePremios: obtenerFuentePremiosDesdeEnv(),
       };
     }

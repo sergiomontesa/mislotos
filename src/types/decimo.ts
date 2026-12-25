@@ -81,7 +81,7 @@ export interface ResultadoScan {
 /**
  * Fuente de datos para la comprobación de premios
  */
-export type FuentePremios = "pablo" | "rtve" | "selae" | "fake";
+export type FuentePremios = "pablo" | "rtve" | "selae" | "fake" | "json";
 
 /**
  * Criterio de ordenación del listado de décimos
@@ -92,6 +92,20 @@ export type CriterioOrden = "reciente" | "numero" | "terminacion" | "apuesta" | 
  * Criterio de ordenación del listado de premios
  */
 export type CriterioOrdenPremios = "importe" | "numero" | "terminacion";
+
+/**
+ * Filtro de tipo de premios en el listado de premios
+ */
+export type FiltroPremios =
+  | "todos"
+  | "sin_pedrea"
+  | "principal"
+  | "aproximacion"
+  | "terminacion"
+  | "centena"
+  | "pedrea"
+  | "reintegro"
+  | "propios";
 
 /**
  * Configuración de la aplicación
@@ -111,6 +125,7 @@ export interface ConfiguracionApp {
   premiosOrdenAscendente: boolean;
   premiosTamanyoPagina: number;
   premiosOcultarPedrea: boolean;
+  premiosFiltro?: FiltroPremios;
 }
 
 /**
