@@ -20,6 +20,7 @@ const yaInicializado = ref(false);
 let temporizador: ReturnType<typeof setInterval> | null = null;
 
 const loteriaService = useLoteriaService();
+const archivosConfigJson = import.meta.glob("../config/*.json", { eager: true }) as Record<string, { default: unknown }>;
 
 export interface PremioItem {
   numero: string;
@@ -110,22 +111,209 @@ function parsearPremiosFakeEnv(env: Record<string, unknown>): PremioData | null 
 }
 
 /**
+ * Comprueba si una variable de entorno booleana está activada.
+ */
+function esFlagEnvActivado(raw: unknown): boolean {
+  if (typeof raw !== "string") {
+    return false;
+  }
+  return ["true", "1", "si", "sí", "yes"].includes(raw.trim().toLowerCase());
+}
+
+/**
+ * Busca el contenido de un fichero JSON en `src/config/` a partir del nombre indicado en `.env`.
+ */
+function buscarContenidoConfigJson(nombreArchivoRaw: unknown): unknown | null {
+  if (typeof nombreArchivoRaw !== "string") return null;
+  const limpio = nombreArchivoRaw.trim();
+  if (!limpio) return null;
+
+  const base = limpio.split(/[\\/]/).pop()?.trim() ?? "";
+  if (!base) return null;
+
+  const candidatos = base.toLowerCase().endsWith(".json") ? [base] : [base, `${base}.json`];
+  for (const [ruta, modulo] of Object.entries(archivosConfigJson)) {
+    const archivoRuta = ruta.split("/").pop() ?? "";
+    if (candidatos.some((c) => archivoRuta.toLowerCase() === c.toLowerCase())) {
+      return modulo?.default ?? null;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Normaliza y valida un objeto JSON de premios (formato exportado por MisLotos o PremioData plano).
+ */
+function normalizarObjetoPremios(parsed: unknown): {
+  nuevoStatus: string;
+  entradasValidas: Record<string, string>;
+  importados: number;
+  omitidos: number;
+} {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("El archivo no contiene un objeto JSON válido de premios.");
+  }
+
+  const raiz = parsed as Record<string, unknown>;
+  const diccionarioCrudo =
+    typeof raiz.premios === "object" && raiz.premios !== null && !Array.isArray(raiz.premios)
+      ? (raiz.premios as Record<string, unknown>)
+      : raiz;
+
+  let nuevoStatus =
+    typeof diccionarioCrudo.status === "string" || typeof diccionarioCrudo.status === "number"
+      ? String(diccionarioCrudo.status)
+      : "4";
+
+  const entradasValidas: Record<string, string> = {};
+  let importados = 0;
+  let omitidos = 0;
+
+  for (const [clave, valor] of Object.entries(diccionarioCrudo)) {
+    if (clave === "status") {
+      if (typeof valor === "string" || typeof valor === "number") {
+        nuevoStatus = String(valor);
+      }
+      continue;
+    }
+
+    const matchClave = clave.trim().match(/^(\d{1,5})([actrACTR]?)$/);
+    if (!matchClave) {
+      omitidos += 1;
+      continue;
+    }
+
+    const numeroNormalizado = matchClave[1].padStart(5, "0");
+    const sufijo = matchClave[2].toLowerCase();
+    const claveNormalizada = `${numeroNormalizado}${sufijo}`;
+
+    const valorTexto =
+      typeof valor === "string" ? valor.trim() : typeof valor === "number" && Number.isFinite(valor) ? String(valor) : "";
+    if (!valorTexto) {
+      omitidos += 1;
+      continue;
+    }
+
+    const parteImporte = valorTexto.split("|")[0]?.replace(/[^\d.,]/g, "").replace(",", ".");
+    const importeNumerico = Number.parseFloat(parteImporte ?? "");
+    if (!Number.isFinite(importeNumerico) || importeNumerico <= 0) {
+      omitidos += 1;
+      continue;
+    }
+
+    entradasValidas[claveNormalizada] = valorTexto;
+    importados += 1;
+  }
+
+  return { nuevoStatus, entradasValidas, importados, omitidos };
+}
+
+/**
  * Composable de comprobación de premios con estado singleton.
  */
 export function useComprobadorPremios() {
   const decimoStore = useDecimoStore();
   const toast = useToast();
+  const sorteoFinalizado = computed(() => esFlagEnvActivado(import.meta.env.VITE_LOTERIA_SORTEO_FINALIZADO));
+  const importarPremiosHabilitado = computed(() => esFlagEnvActivado(import.meta.env.VITE_LOTERIA_PERMITIR_IMPORTAR_PREMIOS));
+
+  /**
+   * Recalcula los premios de todos los décimos actuales frente a los datos cargados en memoria.
+   * Devuelve el número de décimos premiados y el importe total acumulado.
+   */
+  const recalcularPremiosDecimos = (): { totalPremiados: number; totalPremioAcumulado: number } => {
+    for (const decimo of decimoStore.todosLosDecimos) {
+      decimoStore.actualizarDecimo(decimo.id, {
+        ganador: false,
+        premio: undefined,
+        categoriaPremio: undefined,
+        tipoPremio: undefined,
+        premioReferencia: undefined,
+      });
+    }
+
+    let totalPremiados = 0;
+    let totalPremioAcumulado = 0;
+
+    for (const decimo of decimoStore.todosLosDecimos) {
+      const resultado = loteriaService.verificarPremio(decimo.numero);
+      if (resultado.esPremiado) {
+        const premioDecimo = calcularPremioProporcional(resultado.premio, decimo.apuesta);
+        totalPremiados += 1;
+        totalPremioAcumulado = redondearImporte(totalPremioAcumulado + premioDecimo);
+
+        decimoStore.actualizarDecimo(decimo.id, {
+          ganador: true,
+          premio: premioDecimo,
+          categoriaPremio: resultado.categoria || undefined,
+          tipoPremio: resultado.tipoPremio || undefined,
+          premioReferencia: resultado.premioReferencia || undefined,
+        });
+      }
+    }
+
+    return { totalPremiados, totalPremioAcumulado };
+  };
+
+  /**
+   * Carga los premios desde el fichero JSON indicado en `VITE_LOTERIA_PREMIOS_JSON_FILE` dentro de `src/config/`.
+   * Devuelve `true` si el fichero existe y contiene premios válidos.
+   */
+  const cargarPremiosDesdeConfigJson = (): boolean => {
+    const contenido = buscarContenidoConfigJson(import.meta.env.VITE_LOTERIA_PREMIOS_JSON_FILE);
+    if (!contenido) {
+      return false;
+    }
+
+    try {
+      const { nuevoStatus, entradasValidas, importados } = normalizarObjetoPremios(contenido);
+      if (importados === 0) {
+        return false;
+      }
+
+      const datosFinales: PremioData = {
+        status: nuevoStatus,
+        ...entradasValidas,
+      };
+
+      loteriaService.cargarPremiosDesdeObjeto(datosFinales);
+      estadoSorteo.value = datosFinales.status || null;
+      ultimaComprobacion.value = new Date();
+      ultimoError.value = null;
+      yaInicializado.value = true;
+      recalcularPremiosDecimos();
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   /**
    * Descarga el JSON de premios y actualiza todos los décimos del usuario.
    */
   const comprobarAhora = async (manual = true): Promise<boolean> => {
+    if (sorteoFinalizado.value) {
+      const cargadoDesdeFichero = cargarPremiosDesdeConfigJson();
+      if (cargadoDesdeFichero) {
+        if (manual) {
+          toast.info("Premios cargados", "Se han cargado los premios guardados del sorteo finalizado.");
+        }
+        return true;
+      }
+      if (manual) {
+        toast.info("Sorteo finalizado", "El refresco de premios está deshabilitado porque el sorteo ya ha terminado.");
+      }
+      return false;
+    }
+
     if (comprobando.value) {
       return false;
     }
 
+    const fuente = decimoStore.configuracion.fuentePremios ?? "pablo";
     const url = decimoStore.configuracion.urlPremios?.trim();
-    if (!url) {
+    if (fuente !== "json" && fuente !== "fake" && !url) {
       ultimoError.value = "No hay ninguna URL de premios configurada.";
       if (manual) {
         toast.aviso("Falta la URL", "Configura la URL del JSON de premios primero.");
@@ -138,12 +326,16 @@ export function useComprobadorPremios() {
     yaInicializado.value = true;
 
     try {
-      const fuente = decimoStore.configuracion.fuentePremios ?? "pablo";
       const rtveUrl = manual ? "/api/loteria-navidad.json?refresh=1" : "/api/loteria-navidad.json";
       const selaeUrl = manual ? "/api/loteria-selae.json?refresh=1" : "/api/loteria-selae.json";
       let ok = false;
 
-      if (fuente === "fake") {
+      if (fuente === "json") {
+        ok = cargarPremiosDesdeConfigJson();
+        if (!ok) {
+          throw new Error("No se encontró un fichero JSON de premios válido en src/config (VITE_LOTERIA_PREMIOS_JSON_FILE).");
+        }
+      } else if (fuente === "fake") {
         const fakeDesdeEnv = parsearPremiosFakeEnv(import.meta.env as Record<string, unknown>);
         ok = fakeDesdeEnv
           ? loteriaService.cargarPremiosDesdeObjeto(fakeDesdeEnv)
@@ -153,7 +345,7 @@ export function useComprobadorPremios() {
       } else if (fuente === "selae") {
         ok = Capacitor.isNativePlatform() ? await loteriaService.cargarDesdeSelaeNativo() : await loteriaService.cargarPremios(selaeUrl);
       } else {
-        ok = await loteriaService.cargarPremios(url);
+        ok = await loteriaService.cargarPremios(url ?? "");
         // Si falla la URL de Pablo Clemente, usar el endpoint propio basado en RTVE
         if (!ok) {
           ok = Capacitor.isNativePlatform() ? await loteriaService.cargarDesdeRtveNativo() : await loteriaService.cargarPremios(rtveUrl);
@@ -167,36 +359,7 @@ export function useComprobadorPremios() {
       estadoSorteo.value = loteriaService.datosPremios.value.status || null;
       ultimaComprobacion.value = new Date();
 
-      // Borrar premios anteriores de todos los décimos antes de recalcularlos
-      for (const decimo of decimoStore.todosLosDecimos) {
-        decimoStore.actualizarDecimo(decimo.id, {
-          ganador: false,
-          premio: undefined,
-          categoriaPremio: undefined,
-          tipoPremio: undefined,
-          premioReferencia: undefined,
-        });
-      }
-
-      let totalPremiados = 0;
-      let totalPremioAcumulado = 0;
-
-      for (const decimo of decimoStore.todosLosDecimos) {
-        const resultado = loteriaService.verificarPremio(decimo.numero);
-        if (resultado.esPremiado) {
-          const premioDecimo = calcularPremioProporcional(resultado.premio, decimo.apuesta);
-          totalPremiados += 1;
-          totalPremioAcumulado = redondearImporte(totalPremioAcumulado + premioDecimo);
-
-          decimoStore.actualizarDecimo(decimo.id, {
-            ganador: true,
-            premio: premioDecimo,
-            categoriaPremio: resultado.categoria || undefined,
-            tipoPremio: resultado.tipoPremio || undefined,
-            premioReferencia: resultado.premioReferencia || undefined,
-          });
-        }
-      }
+      const { totalPremiados, totalPremioAcumulado } = recalcularPremiosDecimos();
 
       if (manual || totalPremiados > 0) {
         if (decimoStore.todosLosDecimos.length === 0) {
@@ -239,6 +402,9 @@ export function useComprobadorPremios() {
    */
   const configurarAutoComprobacion = (minutos: number): void => {
     detenerAutoComprobacion();
+    if (sorteoFinalizado.value) {
+      return;
+    }
     const minutosValidos = Math.max(0, Math.floor(minutos));
     if (decimoStore.configuracion.intervaloComprobacionMinutos !== minutosValidos) {
       decimoStore.actualizarConfiguracion({ intervaloComprobacionMinutos: minutosValidos });
@@ -252,6 +418,73 @@ export function useComprobadorPremios() {
         minutosValidos * 60 * 1000,
       );
     }
+  };
+
+  /**
+   * Exporta los premios actualmente cargados en memoria en formato JSON legible.
+   */
+  const exportarPremiosJson = (): string => {
+    return JSON.stringify(
+      {
+        app: "MisLotos",
+        tipo: "premios",
+        version: 1,
+        fechaExportacion: new Date().toISOString(),
+        premios: loteriaService.datosPremios.value,
+      },
+      null,
+      2,
+    );
+  };
+
+  /**
+   * Importa premios desde un texto JSON (en formato exportado por MisLotos o diccionario PremioData plano),
+   * combinándolos o reemplazando los actuales, y recalcula los décimos del usuario.
+   */
+  const importarPremiosJson = (
+    contenido: string,
+    modo: "combinar" | "reemplazar" = "combinar",
+  ): { importados: number; omitidos: number; decimosPremiados: number } => {
+    if (!importarPremiosHabilitado.value) {
+      throw new Error("La importación de premios está deshabilitada por configuración.");
+    }
+
+    const parsed = JSON.parse(contenido) as unknown;
+    const { nuevoStatus, entradasValidas, importados, omitidos } = normalizarObjetoPremios(parsed);
+
+    if (importados === 0) {
+      return { importados: 0, omitidos, decimosPremiados: 0 };
+    }
+
+    const baseDatos: PremioData =
+      modo === "reemplazar"
+        ? { status: nuevoStatus }
+        : {
+            ...loteriaService.datosPremios.value,
+            status:
+              loteriaService.datosPremios.value.status && loteriaService.datosPremios.value.status !== "0"
+                ? loteriaService.datosPremios.value.status
+                : nuevoStatus,
+          };
+
+    const datosFinales: PremioData = {
+      ...baseDatos,
+      ...entradasValidas,
+    };
+
+    loteriaService.cargarPremiosDesdeObjeto(datosFinales);
+    estadoSorteo.value = datosFinales.status || null;
+    ultimaComprobacion.value = new Date();
+    ultimoError.value = null;
+    yaInicializado.value = true;
+
+    const { totalPremiados } = recalcularPremiosDecimos();
+
+    return {
+      importados,
+      omitidos,
+      decimosPremiados: totalPremiados,
+    };
   };
 
   /**
@@ -330,8 +563,13 @@ export function useComprobadorPremios() {
     ultimoError: computed(() => ultimoError.value),
     estadoSorteo: computed(() => estadoSorteo.value),
     yaInicializado: computed(() => yaInicializado.value),
+    sorteoFinalizado,
+    importarPremiosHabilitado,
     premiosLista,
     comprobarAhora,
+    cargarPremiosDesdeConfigJson,
+    exportarPremiosJson,
+    importarPremiosJson,
     limpiarListaPremios,
     configurarAutoComprobacion,
     detenerAutoComprobacion,

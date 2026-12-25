@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { Capacitor } from "@capacitor/core";
 import { ArrowLeft, Copy, Download, Moon, Sun, Upload } from "@lucide/vue";
+import AjustesPremios from "@/components/AjustesPremios.vue";
 import { useDecimoStore } from "@/stores/decimoStore";
 import { useToast } from "@/composables/useToast";
+import { copiarTextoAlPortapapeles, exportarArchivoJson } from "@/utils/jsonExport";
 
 const decimoStore = useDecimoStore();
 const toast = useToast();
@@ -26,49 +27,25 @@ const exportarArchivo = async () => {
   const fecha = new Date().toISOString().slice(0, 10);
   const nombreArchivo = `mislotos-decimos-${fecha}.json`;
 
-  // En Android nativo (WebView), las descargas blob: no siempre se guardan en Descargas;
-  // intentar compartir con el menú nativo o copiar al portapapeles.
-  if (Capacitor.isNativePlatform()) {
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        const archivo = new File([contenido], nombreArchivo, { type: "application/json" });
-        await navigator.share({
-          title: "Copia de seguridad MisLotos",
-          files: [archivo],
-        });
-        ultimaExportacion.value = { nombre: nombreArchivo, ubicacion: "Guardado/compartido desde el menú de Android" };
-        toast.exito("Décimos exportados", `${nombreArchivo} compartido correctamente.`);
-        return;
-      } catch {
-        // Si el usuario cancela o el dispositivo no soporta files en share, copiar al portapapeles
-      }
-    }
+  try {
+    const resultado = await exportarArchivoJson({
+      contenido,
+      nombreArchivo,
+      tituloCompartir: "Copia de seguridad MisLotos",
+    });
 
-    try {
-      await navigator.clipboard.writeText(contenido);
-      ultimaExportacion.value = { nombre: nombreArchivo, ubicacion: "Portapapeles del dispositivo (Android)" };
+    ultimaExportacion.value = { nombre: resultado.nombre, ubicacion: resultado.ubicacion };
+
+    if (resultado.metodo === "portapapeles") {
       toast.exito("Copiado al portapapeles", "Pega el JSON en tus notas o archivos para guardarlo.");
-      return;
-    } catch {
-      toast.error("No se pudo exportar", "Usa el botón «Copiar JSON».");
-      return;
+    } else if (resultado.metodo === "compartido") {
+      toast.exito("Décimos exportados", `${resultado.nombre} compartido correctamente.`);
+    } else {
+      toast.exito("Décimos exportados", `${resultado.nombre} guardado en ${resultado.ubicacion}.`);
     }
+  } catch {
+    toast.error("No se pudo exportar", "Usa el botón «Copiar JSON».");
   }
-
-  const blob = new Blob([contenido], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const ubicacion = "Carpeta Descargas (Downloads) de tu navegador/dispositivo";
-
-  const enlace = document.createElement("a");
-  enlace.href = url;
-  enlace.download = nombreArchivo;
-  document.body.appendChild(enlace);
-  enlace.click();
-  document.body.removeChild(enlace);
-  URL.revokeObjectURL(url);
-
-  ultimaExportacion.value = { nombre: nombreArchivo, ubicacion };
-  toast.exito("Décimos exportados", `${nombreArchivo} guardado en ${ubicacion}.`);
 };
 
 const copiarPortapapeles = async () => {
@@ -78,7 +55,7 @@ const copiarPortapapeles = async () => {
   }
 
   try {
-    await navigator.clipboard.writeText(decimoStore.exportarDecimosJson());
+    await copiarTextoAlPortapapeles(decimoStore.exportarDecimosJson());
     toast.exito("Copiado al portapapeles", "Puedes pegar el JSON como copia de seguridad.");
   } catch {
     toast.error("No se pudo copiar", "Usa el botón de descargar archivo JSON.");
@@ -218,6 +195,9 @@ const importarDesdeTexto = () => {
         </button>
       </div>
     </section>
+
+    <!-- Exportar, importar y borrar premios -->
+    <AjustesPremios />
 
     <!-- Apariencia -->
     <section
