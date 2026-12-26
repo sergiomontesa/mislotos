@@ -272,17 +272,23 @@ export const useLoteriaService = () => {
 
     // Si hay coincidencia exacta, intentar inferir el tipo de premio por el importe
     if (premioInfo && premioInfo !== "") {
-      const [cantidadStr] = premioInfo.includes("|") ? premioInfo.split("|") : [premioInfo, ""];
+      const [cantidadStr, categoriaStr = ""] = premioInfo.includes("|") ? premioInfo.split("|") : [premioInfo, ""];
+      const categoriaLower = categoriaStr.trim().toLowerCase();
       importe = Math.round(parseFloat(cantidadStr.replace(/[^\d.,]/g, "").replace(",", ".")) || 0);
 
-      // 1000 € es compartido por terminaciones, centenas y pedrea; resolverlo según los premios principales
-      if (importe === 1000) {
+      if (categoriaLower.includes("pedrea")) {
+        tipoPremio = "pedrea";
+        premioReferencia = null;
+      } else if (importe === 1000) {
         const terminacion = numeroLimpio.slice(-2);
         const centena = numeroLimpio.slice(0, 3);
         let clasificado = false;
 
         for (const [numPrincipal, cat] of numerosPrincipales.entries()) {
-          if ((cat.includes("1.er") || cat.includes("Gordo") || cat.includes("2.º") || cat.includes("3.er")) && numPrincipal.slice(-2) === terminacion) {
+          if (
+            (cat.includes("1.er") || cat.includes("Gordo") || cat.includes("2.º") || cat.includes("3.er")) &&
+            numPrincipal.slice(-2) === terminacion
+          ) {
             tipoPremio = "terminacion";
             premioReferencia = determinarReferencia(numPrincipal, "t");
             if (cat.includes("1.er") || cat.includes("Gordo")) {

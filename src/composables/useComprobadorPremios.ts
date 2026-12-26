@@ -19,7 +19,49 @@ const estadoSorteo = ref<string | null>(null);
 const yaInicializado = ref(false);
 let temporizador: ReturnType<typeof setInterval> | null = null;
 
+const STORAGE_KEY_PREMIOS = "mislotos:premios_cargados";
+
 const loteriaService = useLoteriaService();
+
+function guardarPremiosEnStorage(datos: PremioData, fecha: Date): void {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY_PREMIOS,
+      JSON.stringify({
+        datos,
+        fecha: fecha.toISOString(),
+      }),
+    );
+  } catch {
+    // Ignorar errores de cuota en localStorage
+  }
+}
+
+function leerPremiosDeStorage(): { datos: PremioData; fecha: Date } | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_PREMIOS);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { datos?: unknown; fecha?: unknown };
+    if (typeof parsed.datos !== "object" || parsed.datos === null || Array.isArray(parsed.datos)) {
+      return null;
+    }
+    const fecha = typeof parsed.fecha === "string" ? new Date(parsed.fecha) : new Date();
+    return {
+      datos: parsed.datos as PremioData,
+      fecha: Number.isNaN(fecha.getTime()) ? new Date() : fecha,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function limpiarPremiosDeStorage(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY_PREMIOS);
+  } catch {
+    // Ignorar errores de acceso a localStorage
+  }
+}
 const archivosConfigJson = import.meta.glob("../config/*.json", { eager: true }) as Record<string, { default: unknown }>;
 
 export interface PremioItem {
@@ -164,7 +206,9 @@ function normalizarObjetoPremios(parsed: unknown): {
   let nuevoStatus =
     typeof diccionarioCrudo.status === "string" || typeof diccionarioCrudo.status === "number"
       ? String(diccionarioCrudo.status)
-      : "4";
+      : typeof raiz.estadoSorteo === "string" || typeof raiz.estadoSorteo === "number"
+        ? String(raiz.estadoSorteo)
+        : "4";
 
   const entradasValidas: Record<string, string> = {};
   let importados = 0;
@@ -188,14 +232,34 @@ function normalizarObjetoPremios(parsed: unknown): {
     const sufijo = matchClave[2].toLowerCase();
     const claveNormalizada = `${numeroNormalizado}${sufijo}`;
 
-    const valorTexto =
-      typeof valor === "string" ? valor.trim() : typeof valor === "number" && Number.isFinite(valor) ? String(valor) : "";
+    // Soportar esquema v2: objeto enriquecido { importeBillete, categoria, ... }
+    if (typeof valor === "object" && valor !== null && !Array.isArray(valor)) {
+      const detalle = valor as Record<string, unknown>;
+      const importeBillete =
+        typeof detalle.importeBillete === "number" ? detalle.importeBillete : Number.parseFloat(String(detalle.importeBillete ?? ""));
+
+      if (!Number.isFinite(importeBillete) || importeBillete <= 0) {
+        omitidos += 1;
+        continue;
+      }
+
+      const categoria = typeof detalle.categoria === "string" ? detalle.categoria.trim() : "";
+      const importeEntero = Math.round(importeBillete);
+      entradasValidas[claveNormalizada] = categoria ? `${importeEntero}|${categoria}` : String(importeEntero);
+      importados += 1;
+      continue;
+    }
+
+    const valorTexto = typeof valor === "string" ? valor.trim() : typeof valor === "number" && Number.isFinite(valor) ? String(valor) : "";
     if (!valorTexto) {
       omitidos += 1;
       continue;
     }
 
-    const parteImporte = valorTexto.split("|")[0]?.replace(/[^\d.,]/g, "").replace(",", ".");
+    const parteImporte = valorTexto
+      .split("|")[0]
+      ?.replace(/[^\d.,]/g, "")
+      .replace(",", ".");
     const importeNumerico = Number.parseFloat(parteImporte ?? "");
     if (!Number.isFinite(importeNumerico) || importeNumerico <= 0) {
       omitidos += 1;
@@ -358,6 +422,7 @@ export function useComprobadorPremios() {
 
       estadoSorteo.value = loteriaService.datosPremios.value.status || null;
       ultimaComprobacion.value = new Date();
+      guardarPremiosEnStorage(loteriaService.datosPremios.value, ultimaComprobacion.value);
 
       const { totalPremiados, totalPremioAcumulado } = recalcularPremiosDecimos();
 
@@ -421,16 +486,40 @@ export function useComprobadorPremios() {
   };
 
   /**
-   * Exporta los premios actualmente cargados en memoria en formato JSON legible.
+   * Exporta los premios actualmente cargados en memoria en formato JSON enriquecido (esquema v2).
    */
   const exportarPremiosJson = (): string => {
+    const premiosEnriquecidos: Record<
+      string,
+      {
+        importeBillete: number;
+        importeDecimo: number;
+        categoria: string;
+        tipoPremio: TipoPremio | null;
+        premioReferencia: PremioReferencia | null;
+      }
+    > = {};
+
+    for (const item of premiosLista.value) {
+      premiosEnriquecidos[item.numero] = {
+        importeBillete: item.importeBillete,
+        importeDecimo: item.importeDecimo,
+        categoria: item.categoria,
+        tipoPremio: item.tipoPremio,
+        premioReferencia: item.premioReferencia,
+      };
+    }
+
     return JSON.stringify(
       {
         app: "MisLotos",
         tipo: "premios",
-        version: 1,
+        version: 2,
         fechaExportacion: new Date().toISOString(),
-        premios: loteriaService.datosPremios.value,
+        fuente: decimoStore.configuracion.fuentePremios ?? "pablo",
+        estadoSorteo: estadoSorteo.value ?? loteriaService.datosPremios.value.status ?? "0",
+        totalPremios: premiosLista.value.length,
+        premios: premiosEnriquecidos,
       },
       null,
       2,
@@ -477,6 +566,7 @@ export function useComprobadorPremios() {
     ultimaComprobacion.value = new Date();
     ultimoError.value = null;
     yaInicializado.value = true;
+    guardarPremiosEnStorage(datosFinales, ultimaComprobacion.value);
 
     const { totalPremiados } = recalcularPremiosDecimos();
 
@@ -488,10 +578,29 @@ export function useComprobadorPremios() {
   };
 
   /**
-   * Limpia la lista actual de premios cargados en memoria.
+   * Restaura los premios guardados en localStorage si no hay ninguno cargado en memoria.
+   */
+  const restaurarPremiosLocales = (): boolean => {
+    const guardado = leerPremiosDeStorage();
+    if (!guardado || Object.keys(guardado.datos).length <= 1) {
+      return false;
+    }
+
+    loteriaService.cargarPremiosDesdeObjeto(guardado.datos);
+    estadoSorteo.value = guardado.datos.status || null;
+    ultimaComprobacion.value = guardado.fecha;
+    ultimoError.value = null;
+    yaInicializado.value = true;
+    recalcularPremiosDecimos();
+    return true;
+  };
+
+  /**
+   * Limpia la lista actual de premios cargados en memoria y su caché local.
    */
   const limpiarListaPremios = (): void => {
     loteriaService.limpiarPremios();
+    limpiarPremiosDeStorage();
     ultimaComprobacion.value = null;
     ultimoError.value = null;
     estadoSorteo.value = null;
@@ -568,6 +677,7 @@ export function useComprobadorPremios() {
     premiosLista,
     comprobarAhora,
     cargarPremiosDesdeConfigJson,
+    restaurarPremiosLocales,
     exportarPremiosJson,
     importarPremiosJson,
     limpiarListaPremios,

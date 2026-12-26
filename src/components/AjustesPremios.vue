@@ -6,8 +6,7 @@ import { useComprobadorPremios } from "@/composables/useComprobadorPremios";
 import { useToast } from "@/composables/useToast";
 import { copiarTextoAlPortapapeles, exportarArchivoJson } from "@/utils/jsonExport";
 
-const { premiosLista, importarPremiosHabilitado, exportarPremiosJson, importarPremiosJson, limpiarListaPremios } =
-  useComprobadorPremios();
+const { premiosLista, importarPremiosHabilitado, exportarPremiosJson, importarPremiosJson, limpiarListaPremios } = useComprobadorPremios();
 const toast = useToast();
 
 const inputArchivoRef = useTemplateRef<HTMLInputElement>("inputArchivoPremios");
@@ -220,7 +219,7 @@ const importarDesdeTexto = () => {
           id="json-importar-premios"
           v-model="textoJsonImportar"
           rows="4"
-          placeholder='{"premios": {"status": "4", "71250": "4000000|El Gordo"}}'
+          placeholder='{"version": 2, "premios": {"11076": {"importeBillete": 4000000, "categoria": "El Gordo (1.er premio)"}}}'
           class="w-full rounded-xl border border-(--border-soft) bg-(--bg-app) px-3 py-2 text-xs font-mono text-(--text-main) placeholder:text-(--text-muted) focus:outline-none focus:ring-2 focus:ring-amber-500/60"
         />
         <button

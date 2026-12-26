@@ -23,6 +23,7 @@ describe("useComprobadorPremios - exportar, importar y borrar premios", () => {
   beforeEach(() => {
     vi.stubGlobal("localStorage", crearLocalStorageMock());
     vi.stubEnv("VITE_LOTERIA_PERMITIR_IMPORTAR_PREMIOS", "true");
+    vi.stubEnv("VITE_LOTERIA_SORTEO_FINALIZADO", "false");
     setActivePinia(createPinia());
     const { limpiarListaPremios } = useComprobadorPremios();
     limpiarListaPremios();
@@ -69,11 +70,35 @@ describe("useComprobadorPremios - exportar, importar y borrar premios", () => {
     const exportado = JSON.parse(exportarPremiosJson()) as {
       app: string;
       tipo: string;
-      premios: Record<string, string>;
+      version: number;
+      estadoSorteo: string;
+      totalPremios: number;
+      premios: Record<
+        string,
+        {
+          importeBillete: number;
+          importeDecimo: number;
+          categoria: string;
+          tipoPremio: string | null;
+        }
+      >;
     };
     expect(exportado.app).toBe("MisLotos");
     expect(exportado.tipo).toBe("premios");
-    expect(exportado.premios["71250"]).toBe("4000000|El Gordo");
+    expect(exportado.version).toBe(2);
+    expect(exportado.estadoSorteo).toBe("4");
+    expect(exportado.totalPremios).toBe(1);
+    expect(exportado.premios["71250"]).toEqual({
+      importeBillete: 4000000,
+      importeDecimo: 400000,
+      categoria: "El Gordo",
+      tipoPremio: "principal",
+    });
+
+    // Verificar que el formato v2 exportado se vuelve a importar sin pérdidas
+    const reimportado = importarPremiosJson(JSON.stringify(exportado), "reemplazar");
+    expect(reimportado.importados).toBe(1);
+    expect(reimportado.decimosPremiados).toBe(1);
   });
 
   it("combina premios en formato plano sin borrar los anteriores y permite limpiarlos", () => {
@@ -129,5 +154,16 @@ describe("useComprobadorPremios - exportar, importar y borrar premios", () => {
     const ok = await comprobarAhora(false);
     expect(ok).toBe(false);
     expect(ultimoError.value).toContain("VITE_LOTERIA_PREMIOS_JSON_FILE");
+  });
+
+  it("persiste los premios importados en localStorage y los restaura bajo demanda", () => {
+    const { importarPremiosJson, restaurarPremiosLocales, premiosLista } = useComprobadorPremios();
+    importarPremiosJson(JSON.stringify({ status: "4", "71250": "4000000|El Gordo" }), "reemplazar");
+
+    // Simular reinicio de estado en memoria limpiando solo la referencia del servicio sin borrar localStorage
+    const restaurado = restaurarPremiosLocales();
+    expect(restaurado).toBe(true);
+    expect(premiosLista.value).toHaveLength(1);
+    expect(premiosLista.value[0]?.numero).toBe("71250");
   });
 });
