@@ -7,6 +7,7 @@ import BottomNav from "@/components/BottomNav.vue";
 import ToastContainer from "@/components/ToastContainer.vue";
 
 const decimoStore = useDecimoStore();
+const appVersion = __APP_VERSION__;
 const { sorteoFinalizado, cargarPremiosDesdeConfigJson, restaurarPremiosLocales, configurarAutoComprobacion, detenerAutoComprobacion } =
   useComprobadorPremios();
 
@@ -48,7 +49,10 @@ const toggleDarkMode = () => {
             <Ticket class="w-4 h-4 text-white" />
           </div>
           <div class="leading-tight">
-            <span class="font-bold text-base tracking-tight block">MisLotos</span>
+            <span class="font-bold text-base tracking-tight flex items-baseline gap-1.5">
+              <span>MisLotos</span>
+              <span class="text-[11px] font-medium text-(--text-muted)">v{{ appVersion }}</span>
+            </span>
             <span class="text-[11px] text-(--text-muted) block">Lotería de Navidad 2026</span>
           </div>
         </router-link>

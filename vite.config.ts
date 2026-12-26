@@ -26,6 +26,8 @@ function rtveLoteriaEndpointPlugin(): Plugin {
 
 const certPath = path.resolve(import.meta.dirname, ".certs/dev-cert.pem");
 const keyPath = path.resolve(import.meta.dirname, ".certs/dev-key.pem");
+const packageJson = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf-8")) as { version?: string };
+const appVersion = packageJson.version ?? "0.0.0";
 const httpsConfig =
   fs.existsSync(certPath) && fs.existsSync(keyPath)
     ? {
@@ -36,6 +38,9 @@ const httpsConfig =
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+  },
   staged: {
     "*": "vp check --fix",
   },
