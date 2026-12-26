@@ -6,14 +6,21 @@ Este documento describe todas las fuentes de datos, formatos y mecanismos que ut
 
 ## 🧭 Fuentes de Datos Disponibles en MisLotos
 
-La aplicación permite elegir entre **4 fuentes de premios** desde el desplegable de las vistas **Décimos** y **Premios** (con comprobación manual o automática cada **1, 5, 15 o 30 minutos**):
+La aplicación permite configurar **5 fuentes de premios** mediante `VITE_LOTERIA_FUENTE_PREMIOS` en `.env` (con comprobación manual o automática cada **1, 5, 15 o 30 minutos**):
 
 | Fuente                       | Origen                                                                               | Uso principal                                                                    | Dónde se ejecuta                                                                              |
 | ---------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | **Pablo Clemente** (`pablo`) | `https://api-loteria.pabloclementeperez.com/output/LoteriaNavidad.json`              | JSON consolidado listo para consultar (con respaldo automático a RTVE si falla)  | Cliente (`fetch`) + fallback RTVE                                                             |
-| **Propio (RTVE)** (`rtve`)   | Las 20 páginas oficiales de RTVE (`Loteria_00000.shtml` – `Loteria_95000.shtml`)     | Extracción directa de la tabla `millares`                                        | Web: `/api/loteria-navidad.json` (`server/rtveLoteria.ts`)<br>Android: `CapacitorHttp` nativo |
+| **Propio (RTVE)** (`rtve`)   | Las 20 páginas oficiales de RTVE (`Loteria_00000.shtml` – `Loteria_95000.shtml`)     | Extracción directa de la tabla `millares` (premios `P`, `PT` y principales)      | Web: `/api/loteria-navidad.json` (`server/rtveLoteria.ts`)<br>Android: `CapacitorHttp` nativo |
 | **SELAE (Tablas)** (`selae`) | `https://www.loteriasyapuestas.es/es/loteria-nacional/tablas-y-alambres.provisional` | Seguimiento en directo de las bolas cantadas en las **10 tablas y sus alambres** | Web: `/api/loteria-selae.json` (`server/selaeLoteria.ts`)<br>Android: `CapacitorHttp` nativo  |
 | **Fake (Pruebas)** (`fake`)  | Variables `VITE_LOTERIA_FAKE_PREMIO_*` en `.env` (o `public/api/loteria-fake.json`)  | Pruebas locales controladas de premios, pedreas y terminaciones                  | Inyectado en compilación (`.env`) o `/api/loteria-fake.json`                                  |
+| **JSON local** (`json`)      | Fichero `.json` ubicado en `src/config/` (`VITE_LOTERIA_PREMIOS_JSON_FILE`)          | Carga offline desde una exportación previa de premios (ideal tras el sorteo)     | Empaquetado en `src/config/*.json` (Web y Android)                                            |
+
+### Variables de control en `.env`
+
+- `VITE_LOTERIA_SORTEO_FINALIZADO`: si es `true`, bloquea el refresco manual/automático y carga automáticamente los premios desde `VITE_LOTERIA_PREMIOS_JSON_FILE` al arrancar.
+- `VITE_LOTERIA_PERMITIR_IMPORTAR_PREMIOS`: si es `true`, habilita la tarjeta de importación manual de premios en **Ajustes**.
+- `VITE_LOTERIA_PREMIOS_JSON_FILE`: nombre del fichero `.json` dentro de `src/config/` (por ejemplo `mislotos-premios-2026.json`).
 
 ---
 
@@ -210,3 +217,4 @@ $$\text{premioDécimo} = \frac{\text{premioBillete}}{200} \times \text{apuesta}$
 - El **recargo** suma al dinero invertido, pero **no** multiplica el premio obtenido.
 - Si el décimo está marcado como **regalado**, aporta `0 €` al dinero invertido, pero sí acumula premio si resulta premiado.
 - En cada comprobación (`useComprobadorPremios.ts`), se borran los premios anteriores de todos los décimos y se vuelven a calcular desde cero.
+- Los premios cargados o importados se persisten en `localStorage` para conservarlos entre recargas (y pueden exportarse/importarse en **Ajustes** con el esquema `version: 2`, que incluye `fuente`, `estadoSorteo`, `totalPremios`, `importeBillete`, `importeDecimo`, `categoria` y `tipoPremio`).
