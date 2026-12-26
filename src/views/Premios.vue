@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import {
   ArrowDownAZ,
   ArrowUpAZ,
+  Camera,
   ChevronDown,
   RefreshCw,
   Search,
@@ -18,6 +19,7 @@ import {
 import PaginacionLista from "@/components/PaginacionLista.vue";
 import { useDecimoStore } from "@/stores/decimoStore";
 import { useComprobadorPremios } from "@/composables/useComprobadorPremios";
+import { useScanner } from "@/composables/useScanner";
 import { useToast } from "@/composables/useToast";
 import {
   calcularPremioTrasImpuestos,
@@ -32,19 +34,24 @@ const tamanyosPagina = [25, 50, 100, 200];
 const opcionesFiltroPremios: Array<{ valor: FiltroPremios; label: string }> = [
   { valor: "todos", label: "Todos los premios" },
   { valor: "sin_pedrea", label: "Ocultar pedrea" },
-  { valor: "propios", label: "Mis décimos premiados" },
   { valor: "principal", label: "Premios principales" },
-  { valor: "aproximacion", label: "Aproximaciones" },
-  { valor: "terminacion", label: "Terminaciones" },
-  { valor: "centena", label: "Centenas" },
   { valor: "pedrea", label: "Solo pedrea" },
-  { valor: "reintegro", label: "Reintegro" },
 ];
 
 const decimoStore = useDecimoStore();
 const toast = useToast();
-const { comprobando, ultimaComprobacion, ultimoError, yaInicializado, sorteoFinalizado, premiosLista, comprobarAhora, limpiarListaPremios, verificarNumero } =
-  useComprobadorPremios();
+const { estado: estadoScanner, iniciarScanner, formatearDecimoDeCodigo } = useScanner();
+const {
+  comprobando,
+  ultimaComprobacion,
+  ultimoError,
+  yaInicializado,
+  sorteoFinalizado,
+  premiosLista,
+  comprobarAhora,
+  limpiarListaPremios,
+  verificarNumero,
+} = useComprobadorPremios();
 
 /**
  * Devuelve el icono, color y label para cada tipo de premio
@@ -164,6 +171,21 @@ const alEscribirApuestaRapida = (event: Event) => {
 
 const apuestaRapidaNumero = computed(() => parsearImporte(apuestaRapidaTexto.value) ?? 20);
 
+const escanearNumeroRapido = async () => {
+  const resultado = await iniciarScanner();
+  if (resultado?.success && resultado.data) {
+    const { numero: extraido, valido } = formatearDecimoDeCodigo(resultado.data);
+    if (valido) {
+      numeroRapido.value = extraido;
+      toast.exito("Código leído", `Número ${extraido} listo para comprobar.`);
+    } else {
+      toast.aviso("Código no reconocido", "No se detectó un número de 5 dígitos en el código.");
+    }
+  } else if (resultado?.error) {
+    toast.error("No se pudo escanear", resultado.error);
+  }
+};
+
 const resultadoRapido = computed(() => {
   if (!/^\d{5}$/.test(numeroRapido.value)) {
     return null;
@@ -196,20 +218,11 @@ const premiosFiltradosYOrdenados = computed(() => {
       case "sin_pedrea":
         if (esPedrea) return false;
         break;
-      case "propios":
-        if (!numerosPropios.value.has(p.numero)) return false;
-        break;
       case "principal":
         if (p.tipoPremio !== "principal" && !(p.tipoPremio === null && p.importeBillete >= 60000)) return false;
         break;
       case "pedrea":
         if (!esPedrea) return false;
-        break;
-      case "aproximacion":
-      case "terminacion":
-      case "centena":
-      case "reintegro":
-        if (p.tipoPremio !== filtroActual) return false;
         break;
       case "todos":
       default:
@@ -314,7 +327,7 @@ onMounted(() => {
         </button>
 
         <button
-          v-if="premiosLista.length > 0"
+          v-if="!sorteoFinalizado && premiosLista.length > 0"
           type="button"
           @click="limpiarPremios"
           :disabled="comprobando"
@@ -384,6 +397,17 @@ onMounted(() => {
           />
           <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-(--text-muted) pointer-events-none"> € </span>
         </div>
+
+        <button
+          type="button"
+          @click="escanearNumeroRapido"
+          :disabled="estadoScanner === 'escaneando'"
+          title="Escanear décimo"
+          aria-label="Escanear décimo para comprobar"
+          class="shrink-0 rounded-xl bg-amber-600 hover:bg-amber-700 text-white p-2.5 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60"
+        >
+          <Camera class="w-4 h-4" />
+        </button>
       </div>
 
       <div
@@ -466,7 +490,9 @@ onMounted(() => {
                   {{ opcion.label }}
                 </option>
               </select>
-              <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+              <ChevronDown
+                class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200"
+              />
             </div>
           </div>
 
@@ -480,7 +506,9 @@ onMounted(() => {
               >
                 <option v-for="n in tamanyosPagina" :key="n" :value="n">{{ n }} / pág</option>
               </select>
-              <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+              <ChevronDown
+                class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200"
+              />
             </div>
           </div>
 
@@ -498,7 +526,9 @@ onMounted(() => {
                   <option value="numero">Número</option>
                   <option value="terminacion">Terminación</option>
                 </select>
-                <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+                <ChevronDown
+                  class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200"
+                />
               </div>
 
               <button

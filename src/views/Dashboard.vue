@@ -95,7 +95,8 @@ const router = useRouter();
 const decimoStore = useDecimoStore();
 const { estado: estadoScanner, iniciarScanner, procesarResultado } = useScanner();
 const toast = useToast();
-const { comprobando, ultimaComprobacion, ultimoError, sorteoFinalizado, comprobarAhora, configurarAutoComprobacion } = useComprobadorPremios();
+const { comprobando, ultimaComprobacion, ultimoError, sorteoFinalizado, comprobarAhora, configurarAutoComprobacion } =
+  useComprobadorPremios();
 
 const intervalosComprobacion = [
   { label: "Manual", valor: 0 },
@@ -300,20 +301,21 @@ const formatearFecha = (fecha: Date | string) => {
           <span>{{ comprobando ? "Comprobando..." : sorteoFinalizado ? "Sorteo finalizado" : "Comprobar premios" }}</span>
         </button>
 
-        <div class="flex items-center gap-1.5 flex-wrap">
+        <div v-if="!sorteoFinalizado" class="flex items-center gap-1.5 flex-wrap">
           <label for="intervalo-premios" class="sr-only">Frecuencia de comprobación</label>
           <div class="relative">
             <select
               id="intervalo-premios"
               v-model.number="intervaloSeleccionado"
-              :disabled="sorteoFinalizado"
-              class="app-select appearance-none rounded-xl border border-(--border-soft) bg-(--bg-app) pl-3 pr-8 py-2 text-xs font-medium text-(--text-main) focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              class="app-select appearance-none rounded-xl border border-(--border-soft) bg-(--bg-app) pl-3 pr-8 py-2 text-xs font-medium text-(--text-main) focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer"
             >
               <option v-for="op in intervalosComprobacion" :key="op.valor" :value="op.valor">
                 {{ op.label }}
               </option>
             </select>
-            <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+            <ChevronDown
+              class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200"
+            />
           </div>
         </div>
       </div>
@@ -398,7 +400,9 @@ const formatearFecha = (fecha: Date | string) => {
               <option value="apuesta">Cantidad jugada</option>
               <option value="premiado">Premiados</option>
             </select>
-            <ChevronDown class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200" />
+            <ChevronDown
+              class="select-chevron w-3.5 h-3.5 text-(--text-muted) absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200"
+            />
           </div>
 
           <button

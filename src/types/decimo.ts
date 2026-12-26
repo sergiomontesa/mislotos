@@ -96,16 +96,7 @@ export type CriterioOrdenPremios = "importe" | "numero" | "terminacion";
 /**
  * Filtro de tipo de premios en el listado de premios
  */
-export type FiltroPremios =
-  | "todos"
-  | "sin_pedrea"
-  | "principal"
-  | "aproximacion"
-  | "terminacion"
-  | "centena"
-  | "pedrea"
-  | "reintegro"
-  | "propios";
+export type FiltroPremios = "todos" | "sin_pedrea" | "principal" | "pedrea";
 
 /**
  * Configuración de la aplicación

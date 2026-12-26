@@ -44,6 +44,7 @@ function setStored<T>(key: string, valor: T): void {
 }
 
 const FUENTES_PREMIOS_VALIDAS: ReadonlySet<FuentePremios> = new Set(["pablo", "rtve", "selae", "fake", "json"]);
+const FILTROS_PREMIOS_VALIDOS: ReadonlySet<string> = new Set(["todos", "sin_pedrea", "principal", "pedrea"]);
 
 /**
  * Obtiene la fuente de premios configurada en la variable de entorno.
@@ -362,10 +363,17 @@ export const useDecimoStore = defineStore("decimos", () => {
     const configGuardada = getStored<ConfiguracionApp>(STORAGE_KEYS.CONFIGURACION);
     if (configGuardada) {
       // La fuente de premios se controla exclusivamente desde .env
+      const filtroGuardado = configGuardada.premiosFiltro;
+      const filtroValido =
+        filtroGuardado && FILTROS_PREMIOS_VALIDOS.has(filtroGuardado)
+          ? filtroGuardado
+          : configGuardada.premiosOcultarPedrea
+            ? "sin_pedrea"
+            : "todos";
       configuracion.value = {
         ...configuracion.value,
         ...configGuardada,
-        premiosFiltro: configGuardada.premiosFiltro ?? (configGuardada.premiosOcultarPedrea ? "sin_pedrea" : "todos"),
+        premiosFiltro: filtroValido,
         fuentePremios: obtenerFuentePremiosDesdeEnv(),
       };
     }
