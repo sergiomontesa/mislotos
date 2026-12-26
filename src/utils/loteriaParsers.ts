@@ -132,7 +132,9 @@ export function parsearHtmlRtve(html: string, diccionario: LoteriaJson): void {
           .replace(/\D/g, "")
           .padStart(5, "0")
           .slice(0, 5);
-        const sanitised2 = limpiarTextoCelda(matchPremioBold[1]).replace(/\.|€|\u20ac/g, "").replace(/\D/g, "");
+        const sanitised2 = limpiarTextoCelda(matchPremioBold[1])
+          .replace(/\.|€|\u20ac/g, "")
+          .replace(/\D/g, "");
 
         if (sanitised1 && sanitised2) {
           diccionario[sanitised1] = sanitised2;

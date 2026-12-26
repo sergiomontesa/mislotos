@@ -109,8 +109,7 @@ const importarDesdeTexto = () => {
   <div class="space-y-4">
     <!-- Cabecera -->
     <div class="flex items-center justify-between">
-      <router-link to="/"
-        class="inline-flex items-center gap-1.5 text-xs font-semibold text-(--text-muted) hover:text-(--text-main)">
+      <router-link to="/" class="inline-flex items-center gap-1.5 text-xs font-semibold text-(--text-muted) hover:text-(--text-main)">
         <ArrowLeft class="w-4 h-4" />
         Volver
       </router-link>
@@ -128,21 +127,29 @@ const importarDesdeTexto = () => {
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <button type="button" @click="exportarArchivo"
-          class="w-full rounded-xl bg-red-700 hover:bg-red-800 text-white font-semibold text-xs py-2.5 px-3 flex items-center justify-center gap-2 transition-colors cursor-pointer">
+        <button
+          type="button"
+          @click="exportarArchivo"
+          class="w-full rounded-xl bg-red-700 hover:bg-red-800 text-white font-semibold text-xs py-2.5 px-3 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+        >
           <Download class="w-4 h-4" />
           Exportar archivo JSON
         </button>
 
-        <button type="button" @click="copiarPortapapeles"
-          class="w-full rounded-xl border border-(--border-soft) bg-(--bg-muted) hover:opacity-90 text-(--text-main) font-semibold text-xs py-2.5 px-3 flex items-center justify-center gap-2 transition-opacity cursor-pointer">
+        <button
+          type="button"
+          @click="copiarPortapapeles"
+          class="w-full rounded-xl border border-(--border-soft) bg-(--bg-muted) hover:opacity-90 text-(--text-main) font-semibold text-xs py-2.5 px-3 flex items-center justify-center gap-2 transition-opacity cursor-pointer"
+        >
           <Copy class="w-4 h-4" />
           Copiar JSON
         </button>
       </div>
 
-      <div v-if="ultimaExportacion"
-        class="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs space-y-0.5">
+      <div
+        v-if="ultimaExportacion"
+        class="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs space-y-0.5"
+      >
         <p class="font-semibold text-emerald-800 dark:text-emerald-300">
           Archivo: <span class="font-mono">{{ ultimaExportacion.nombre }}</span>
         </p>
@@ -154,43 +161,61 @@ const importarDesdeTexto = () => {
     <section class="rounded-2xl border border-(--border-soft) bg-(--bg-surface) p-4 space-y-3">
       <div>
         <h2 class="text-sm font-bold">Importar décimos</h2>
-        <p class="text-xs text-(--text-muted) mt-0.5">Carga un archivo JSON exportado previamente o pega su contenido.
-        </p>
+        <p class="text-xs text-(--text-muted) mt-0.5">Carga un archivo JSON exportado previamente o pega su contenido.</p>
       </div>
 
       <div class="grid grid-cols-2 gap-2">
-        <button type="button" @click="modoImportacion = 'combinar'"
-          class="rounded-xl border py-2 px-3 text-xs font-semibold transition-colors cursor-pointer" :class="modoImportacion === 'combinar'
+        <button
+          type="button"
+          @click="modoImportacion = 'combinar'"
+          class="rounded-xl border py-2 px-3 text-xs font-semibold transition-colors cursor-pointer"
+          :class="
+            modoImportacion === 'combinar'
               ? 'bg-red-700 text-white border-red-800'
               : 'bg-(--bg-app) text-(--text-main) border-(--border-soft)'
-            ">
+          "
+        >
           Añadir a los actuales
         </button>
-        <button type="button" @click="modoImportacion = 'reemplazar'"
-          class="rounded-xl border py-2 px-3 text-xs font-semibold transition-colors cursor-pointer" :class="modoImportacion === 'reemplazar'
+        <button
+          type="button"
+          @click="modoImportacion = 'reemplazar'"
+          class="rounded-xl border py-2 px-3 text-xs font-semibold transition-colors cursor-pointer"
+          :class="
+            modoImportacion === 'reemplazar'
               ? 'bg-red-700 text-white border-red-800'
               : 'bg-(--bg-app) text-(--text-main) border-(--border-soft)'
-            ">
+          "
+        >
           Reemplazar cartera
         </button>
       </div>
 
-      <input ref="inputArchivoRef" type="file" accept=".json,application/json" class="hidden"
-        @change="alSeleccionarArchivo" />
+      <input ref="inputArchivoRef" type="file" accept=".json,application/json" class="hidden" @change="alSeleccionarArchivo" />
 
-      <button type="button" @click="abrirSelectorArchivo"
-        class="w-full rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs py-2.5 px-3 flex items-center justify-center gap-2 transition-colors cursor-pointer">
+      <button
+        type="button"
+        @click="abrirSelectorArchivo"
+        class="w-full rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs py-2.5 px-3 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+      >
         <Upload class="w-4 h-4" />
         Seleccionar archivo JSON
       </button>
 
       <div class="space-y-2 pt-1 border-t border-(--border-soft)">
         <label for="json-importar" class="block text-xs font-semibold text-(--text-muted)"> O pega aquí el JSON </label>
-        <textarea id="json-importar" v-model="textoJsonImportar" rows="4"
+        <textarea
+          id="json-importar"
+          v-model="textoJsonImportar"
+          rows="4"
           placeholder='{"decimos": [{"numero": "71250", "apuesta": 20}]}'
-          class="w-full rounded-xl border border-(--border-soft) bg-(--bg-app) px-3 py-2 text-xs font-mono text-(--text-main) placeholder:text-(--text-muted) focus:outline-none focus:ring-2 focus:ring-amber-500/60" />
-        <button type="button" @click="importarDesdeTexto"
-          class="w-full rounded-xl border border-(--border-soft) bg-(--bg-muted) hover:opacity-90 text-(--text-main) font-semibold text-xs py-2 px-3 transition-opacity cursor-pointer">
+          class="w-full rounded-xl border border-(--border-soft) bg-(--bg-app) px-3 py-2 text-xs font-mono text-(--text-main) placeholder:text-(--text-muted) focus:outline-none focus:ring-2 focus:ring-amber-500/60"
+        />
+        <button
+          type="button"
+          @click="importarDesdeTexto"
+          class="w-full rounded-xl border border-(--border-soft) bg-(--bg-muted) hover:opacity-90 text-(--text-main) font-semibold text-xs py-2 px-3 transition-opacity cursor-pointer"
+        >
           Importar desde texto
         </button>
       </div>
@@ -200,8 +225,7 @@ const importarDesdeTexto = () => {
     <AjustesPremios />
 
     <!-- Apariencia -->
-    <section
-      class="rounded-2xl border border-(--border-soft) bg-(--bg-surface) p-4 flex items-center justify-between gap-3">
+    <section class="rounded-2xl border border-(--border-soft) bg-(--bg-surface) p-4 flex items-center justify-between gap-3">
       <div>
         <h2 class="text-sm font-bold">Tema de la aplicación</h2>
         <p class="text-xs text-(--text-muted)">
@@ -209,8 +233,11 @@ const importarDesdeTexto = () => {
         </p>
       </div>
 
-      <button type="button" @click="decimoStore.actualizarConfiguracion({ temaOscuro: !isDark })"
-        class="px-3 py-2 rounded-xl border border-(--border-soft) bg-(--bg-muted) text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+      <button
+        type="button"
+        @click="decimoStore.actualizarConfiguracion({ temaOscuro: !isDark })"
+        class="px-3 py-2 rounded-xl border border-(--border-soft) bg-(--bg-muted) text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+      >
         <Sun v-if="isDark" class="w-4 h-4 text-amber-400" />
         <Moon v-else class="w-4 h-4 text-stone-700" />
         <span>{{ isDark ? "Claro" : "Oscuro" }}</span>
